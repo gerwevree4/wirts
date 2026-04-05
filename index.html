@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wirtshaus – Rechnungen</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=DM+Mono&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F5F4F1;--surface:#fff;--border:#E2E0DA;--text:#18170F;
+  --muted:#6B6962;--faint:#9C9A94;--green:#1A7A4A;--gbg:#EDF7F2;
+  --blue:#2455C4;--bbg:#EEF2FF;--red:#C42B2B;--rbg:#FEF0F0;
+  --orange:#C45C0A;--r:8px;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px}
+
+/* topbar */
+.bar{background:var(--surface);border-bottom:1px solid var(--border);height:54px;padding:0 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+.logo{font-size:15px;font-weight:600;letter-spacing:-.3px}
+.logo small{font-weight:400;color:var(--faint);font-size:13px;margin-left:6px}
+.tabs{display:flex;gap:2px;background:var(--bg);padding:3px;border-radius:7px;border:1px solid var(--border)}
+.tab{padding:5px 14px;border-radius:5px;border:none;background:transparent;font-family:inherit;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;transition:all .15s}
+.tab.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.badge{display:inline-block;background:var(--border);color:var(--muted);font-size:11px;padding:0 5px;border-radius:3px;margin-left:3px}
+
+/* page */
+.page{max-width:920px;margin:0 auto;padding:28px 24px 60px}
+.hidden{display:none!important}
+
+/* drop zone */
+.dropzone{border:1.5px dashed var(--border);border-radius:var(--r);background:var(--surface);padding:44px 24px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;margin-bottom:18px}
+.dropzone:hover,.dropzone.over{border-color:var(--blue);background:var(--bbg)}
+.drop-icon{width:44px;height:44px;margin:0 auto 14px;background:var(--bg);border-radius:10px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--faint)}
+.drop-title{font-size:15px;font-weight:600;margin-bottom:4px}
+.drop-sub{color:var(--muted);font-size:13px;margin-bottom:10px}
+.drop-types{font-size:11px;font-family:'DM Mono',monospace;color:var(--faint);background:var(--bg);display:inline-block;padding:3px 10px;border-radius:4px}
+#fi{display:none}
+
+/* file list */
+.flist{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.frow{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--border);border-radius:var(--r);padding:11px 14px;display:grid;grid-template-columns:38px 1fr auto;gap:12px;align-items:center}
+.fthumb{width:38px;height:48px;background:var(--bg);border-radius:5px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:9px;font-family:'DM Mono',monospace;color:var(--faint);text-align:center}
+.fthumb img{width:100%;height:100%;object-fit:cover;border-radius:4px}
+.fname{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+.fmeta{font-size:12px;color:var(--muted)}
+.fremove{background:none;border:none;cursor:pointer;color:var(--faint);width:28px;height:28px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:19px;line-height:1;transition:all .15s;flex-shrink:0}
+.fremove:hover{background:var(--rbg);color:var(--red)}
+
+/* analyse button */
+.analyse-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.analyse-info{font-size:13px;color:var(--muted)}
+.analyse-info strong{color:var(--text)}
+.abtn{display:inline-flex;align-items:center;gap:7px;padding:9px 20px;border-radius:var(--r);border:none;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap}
+.abtn-primary{background:var(--text);color:#fff}
+.abtn-primary:hover{background:#2a2918}
+.abtn-primary:disabled{background:var(--muted);cursor:not-allowed}
+.abtn-plain{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.abtn-plain:hover{background:var(--bg)}
+
+/* progress */
+.progress-row{background:var(--bbg);border:1px solid #C7D4F5;border-radius:var(--r);padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;gap:12px}
+.spinner{width:18px;height:18px;border:2px solid #C7D4F5;border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.progress-text{font-size:13px;color:var(--blue);font-weight:500}
+
+/* sheet (inline) */
+.sheet-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:18px}
+.sheet-head{background:var(--bg);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;justify-content:space-between}
+.sheet-head span{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--faint)}
+.stbl{width:100%;border-collapse:collapse}
+.stbl thead th{padding:9px 12px;text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--faint);border-bottom:1px solid var(--border);background:var(--bg);white-space:nowrap}
+.stbl tbody tr{border-bottom:1px solid var(--border)}
+.stbl tbody tr:last-child{border-bottom:none}
+.stbl tbody tr:hover{background:var(--bg)}
+.stbl td{padding:10px 12px;font-size:13px;vertical-align:top}
+.mono{font-family:'DM Mono',monospace;font-size:12px}
+.bold{font-weight:600}
+.dim{color:var(--muted);font-size:12px}
+.pill{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:20px}
+.pill-g{background:var(--gbg);color:var(--green)}
+.pill-r{background:var(--rbg);color:var(--red)}
+
+/* all invoices table */
+.tcontrols{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.swrap{position:relative;flex:1;min-width:160px}
+.sicon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
+.sinput{width:100%;padding:8px 12px 8px 32px;border:1px solid var(--border);border-radius:var(--r);font-family:inherit;font-size:13px;background:var(--surface);outline:none;color:var(--text)}
+.sinput:focus{border-color:var(--blue)}
+.fsel{padding:8px 10px;border:1px solid var(--border);border-radius:var(--r);font-family:inherit;font-size:13px;background:var(--surface);color:var(--text);outline:none;cursor:pointer}
+.twrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.ttbl{width:100%;border-collapse:collapse}
+.ttbl thead th{padding:10px 14px;text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--faint);border-bottom:1px solid var(--border);background:var(--bg);cursor:pointer;user-select:none;white-space:nowrap}
+.ttbl thead th:hover{color:var(--muted)}
+.ttbl tbody tr{border-bottom:1px solid var(--border)}
+.ttbl tbody tr:last-child{border-bottom:none}
+.ttbl tbody tr:hover{background:var(--bg)}
+.ttbl td{padding:12px 14px;font-size:13px;vertical-align:top}
+.tempty{text-align:center;padding:48px;color:var(--faint);font-size:13px}
+
+/* empty state */
+.empty-state{text-align:center;padding:64px 24px;color:var(--faint)}
+.empty-state svg{margin-bottom:14px;opacity:.25}
+.empty-state h3{font-size:16px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.empty-state p{font-size:13px;max-width:280px;margin:0 auto}
+
+/* toast */
+.toast{position:fixed;bottom:22px;right:22px;background:var(--text);color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;font-weight:500;z-index:999;transform:translateY(60px);opacity:0;transition:all .25s cubic-bezier(.34,1.56,.64,1);pointer-events:none}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.ok{background:var(--green)}
+.toast.bad{background:var(--red)}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="logo">Wirtshaus <small>Rechnungen</small></div>
+  <div class="tabs">
+    <button class="tab on" onclick="nav('upload',this)">Hochladen</button>
+    <button class="tab" onclick="nav('all',this)">Alle Rechnungen <span class="badge" id="badge">0</span></button>
+  </div>
+  <div style="width:120px"></div>
+</header>
+
+<input type="file" id="fi" multiple accept="image/*,.pdf" onchange="addFiles(this.files)">
+
+<!-- ═══ UPLOAD PAGE ═══ -->
+<div class="page" id="p-upload">
+
+  <div class="dropzone" id="dz" onclick="document.getElementById('fi').click()">
+    <div class="drop-icon">
+      <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <div class="drop-title">Rechnungen oder Lieferscheine ablegen</div>
+    <div class="drop-sub">oder klicken zum Auswählen — mehrere Dateien gleichzeitig möglich</div>
+    <div class="drop-types">JPG &nbsp;·&nbsp; PNG &nbsp;·&nbsp; PDF &nbsp;·&nbsp; WEBP</div>
+  </div>
+
+  <div class="flist" id="flist"></div>
+
+  <!-- analyse bar — shown once files are added -->
+  <div class="analyse-bar hidden" id="abar">
+    <div class="analyse-info" id="ainfo"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="abtn abtn-plain" onclick="clearAll()">Alle entfernen</button>
+      <button class="abtn abtn-primary" id="abtn" onclick="runAnalysis()">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        Jetzt analysieren
+      </button>
+    </div>
+  </div>
+
+  <!-- progress indicator -->
+  <div class="progress-row hidden" id="prog">
+    <div class="spinner"></div>
+    <div class="progress-text" id="progtext">Wird analysiert…</div>
+  </div>
+
+  <!-- inline result sheet -->
+  <div class="sheet-wrap hidden" id="sheet">
+    <div class="sheet-head">
+      <span>Extrahierte Daten</span>
+      <button class="abtn abtn-plain" style="padding:4px 12px;font-size:12px" onclick="downloadCSV()">
+        ↓ CSV herunterladen
+      </button>
+    </div>
+    <table class="stbl">
+      <thead>
+        <tr>
+          <th>Datum</th><th>Lieferant</th><th>Betrag</th><th>Positionen / Details</th><th>Datei</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="sbody"></tbody>
+    </table>
+  </div>
+
+  <div class="empty-state" id="empty">
+    <svg width="40" height="40" fill="none" stroke="currentColor" stroke-width="1" viewBox="0 0 24 24">
+      <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+    </svg>
+    <h3>Noch keine Rechnungen</h3>
+    <p>Lade eine oder mehrere Rechnungen hoch, um zu beginnen.</p>
+  </div>
+
+</div>
+
+<!-- ═══ ALL PAGE ═══ -->
+<div class="page hidden" id="p-all">
+  <div class="tcontrols">
+    <div class="swrap">
+      <svg class="sicon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input class="sinput" id="sq" type="text" placeholder="Suchen…" oninput="renderAll()">
+    </div>
+    <select class="fsel" id="fsup" onchange="renderAll()"><option value="">Alle Lieferanten</option></select>
+    <button class="abtn abtn-plain" style="padding:8px 14px" onclick="downloadCSV()">↓ CSV</button>
+  </div>
+  <div class="twrap">
+    <table class="ttbl">
+      <thead>
+        <tr>
+          <th onclick="sort('date')">Datum ↕</th>
+          <th onclick="sort('supplier')">Lieferant ↕</th>
+          <th onclick="sort('amount')">Betrag ↕</th>
+          <th>Positionen / Details</th>
+          <th>Datei</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="tempty hidden" id="tempty">Keine Einträge.</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+
+const API_URL = '/api/messages';
+
+let files = [];   // { id, file, name, url }
+let results = []; // { id, name, date, supplier, amount, details, status }
+let sortCol = 'date', sortAsc = false;
+
+// ── DRAG & DROP ──────────────────────────────────
+const dz = document.getElementById('dz');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); addFiles(e.dataTransfer.files); });
+
+function addFiles(fileList) {
+  for (const f of fileList) {
+    const id = 'f' + Date.now() + Math.random().toString(36).slice(2,5);
+    const url = f.type.startsWith('image/') ? URL.createObjectURL(f) : null;
+    files.push({ id, file: f, name: f.name, url });
+    renderFileRow({ id, file: f, name: f.name, url });
+  }
+  document.getElementById('empty').classList.add('hidden');
+  updateAbar();
+}
+
+function renderFileRow(f) {
+  const div = document.createElement('div');
+  div.id = 'row_' + f.id;
+  div.className = 'frow';
+  const thumb = f.url
+    ? `<img src="${f.url}" alt="">`
+    : `<span>${f.name.split('.').pop().toUpperCase()}</span>`;
+  div.innerHTML = `
+    <div class="fthumb">${thumb}</div>
+    <div>
+      <div class="fname">${esc(f.name)}</div>
+      <div class="fmeta">${(f.file.size/1024).toFixed(0)} KB</div>
+    </div>
+    <button class="fremove" onclick="removeFile('${f.id}')">&times;</button>`;
+  document.getElementById('flist').appendChild(div);
+}
+
+function removeFile(id) {
+  files = files.filter(f => f.id !== id);
+  const el = document.getElementById('row_' + id);
+  if (el) el.remove();
+  updateAbar();
+  if (!files.length) document.getElementById('empty').classList.remove('hidden');
+}
+
+function clearAll() {
+  files = [];
+  document.getElementById('flist').innerHTML = '';
+  document.getElementById('empty').classList.remove('hidden');
+  updateAbar();
+}
+
+function updateAbar() {
+  const bar = document.getElementById('abar');
+  if (!files.length) { bar.classList.add('hidden'); return; }
+  bar.classList.remove('hidden');
+  document.getElementById('ainfo').innerHTML =
+    `<strong>${files.length} Datei${files.length !== 1 ? 'en' : ''}</strong> bereit zur Analyse`;
+}
+
+// ── ANALYSIS ─────────────────────────────────────
+async function runAnalysis() {
+  if (!files.length) return;
+
+  // UI: disable button, show progress
+  const btn = document.getElementById('abtn');
+  btn.disabled = true;
+  btn.textContent = 'Läuft…';
+  document.getElementById('prog').classList.remove('hidden');
+  document.getElementById('sheet').classList.add('hidden');
+
+  const newResults = [];
+
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    document.getElementById('progtext').textContent =
+      `Analysiere ${i + 1} von ${files.length}: ${f.name}`;
+
+    try {
+      const data = await analyseFile(f);
+      newResults.push({ id: f.id, name: f.name, ...data, status: 'ok' });
+    } catch (err) {
+      console.error('Failed:', f.name, err);
+      newResults.push({
+        id: f.id, name: f.name,
+        date: null, supplier: null, amount: null,
+        details: 'Fehler: ' + err.message,
+        status: 'error'
+      });
+    }
+  }
+
+  // merge into global results (overwrite if re-analysed)
+  for (const r of newResults) {
+    const idx = results.findIndex(x => x.id === r.id);
+    if (idx >= 0) results[idx] = r; else results.push(r);
+  }
+
+  // UI: done
+  document.getElementById('prog').classList.add('hidden');
+  btn.disabled = false;
+  btn.innerHTML = `<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Nochmal analysieren`;
+
+  renderSheet();
+  renderAll();
+  document.getElementById('badge').textContent = results.length;
+  document.getElementById('sheet').classList.remove('hidden');
+  toast(`${newResults.length} Rechnung${newResults.length !== 1 ? 'en' : ''} analysiert ✓`, 'ok');
+}
+
+async function analyseFile(f) {
+  const b64 = await toBase64(f.file);
+  const isPDF = f.file.type === 'application/pdf';
+  const mtype = isPDF ? 'application/pdf' : (f.file.type || 'image/jpeg');
+
+  const fileBlock = isPDF
+    ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b64 } }
+    : { type: 'image',    source: { type: 'base64', media_type: mtype, data: b64 } };
+
+  const prompt = `Analysiere diese Gastronomie-Rechnung oder diesen Lieferschein.
+
+Antworte NUR mit einem JSON-Objekt, absolut kein anderer Text:
+
+{
+  "date": "YYYY-MM-DD oder null",
+  "supplier": "Name des Lieferanten (nicht des Restaurants) oder null",
+  "amount": Gesamtbetrag als Zahl (brutto, ohne Währungssymbol) oder null,
+  "details": "Alle Positionen: Produktname, Menge, Preis. Beispiel: '3x Rinderhüfte 1kg à 18.50 EUR = 55.50, 2x Lachs 500g à 12.00 EUR = 24.00'. Falls unklar: kurze lesbare Beschreibung der Lieferung."
+}`;
+
+  const resp = await fetch(API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model: 'claude-opus-4-6',
+      max_tokens: 1024,
+      messages: [{
+        role: 'user',
+        content: [fileBlock, { type: 'text', text: prompt }]
+      }]
+    })
+  });
+
+  if (!resp.ok) {
+    const txt = await resp.text();
+    throw new Error(`API ${resp.status}: ${txt.slice(0, 120)}`);
+  }
+
+  const json = await resp.json();
+  const raw = (json.content || []).map(c => c.text || '').join('').trim();
+  const clean = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/,'').trim();
+  return JSON.parse(clean);
+}
+
+function toBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(',')[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+// ── RENDER INLINE SHEET ───────────────────────────
+function renderSheet() {
+  document.getElementById('sbody').innerHTML = results.map(r => `
+    <tr>
+      <td class="mono">${r.date || '—'}</td>
+      <td style="font-weight:500">${esc(r.supplier || '—')}</td>
+      <td class="mono bold">${r.amount != null ? '€' + Number(r.amount).toFixed(2) : '—'}</td>
+      <td class="dim" style="max-width:280px">${esc(r.details || '—')}</td>
+      <td class="dim mono" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</td>
+      <td>${r.status === 'ok' ? '<span class="pill pill-g">✓ OK</span>' : '<span class="pill pill-r">Fehler</span>'}</td>
+    </tr>`).join('');
+}
+
+// ── RENDER ALL TABLE ──────────────────────────────
+function renderAll() {
+  const q   = (document.getElementById('sq')?.value || '').toLowerCase();
+  const sup = document.getElementById('fsup')?.value || '';
+
+  let rows = [...results];
+  if (q) rows = rows.filter(r => [r.supplier,r.details,r.date,r.name].join(' ').toLowerCase().includes(q));
+  if (sup) rows = rows.filter(r => r.supplier === sup);
+
+  rows.sort((a,b) => {
+    let va = a[sortCol] ?? '', vb = b[sortCol] ?? '';
+    if (sortCol === 'amount') { va = Number(va||0); vb = Number(vb||0); }
+    else { va = String(va); vb = String(vb); }
+    return sortAsc ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1);
+  });
+
+  const tbody = document.getElementById('tbody');
+  const empty = document.getElementById('tempty');
+  if (!rows.length) { tbody.innerHTML = ''; empty.classList.remove('hidden'); }
+  else {
+    empty.classList.add('hidden');
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td class="mono">${r.date || '—'}</td>
+        <td style="font-weight:500">${esc(r.supplier || '—')}</td>
+        <td class="mono bold">${r.amount != null ? '€' + Number(r.amount).toFixed(2) : '—'}</td>
+        <td class="dim" style="max-width:280px">${esc(r.details || '—')}</td>
+        <td class="dim mono" style="font-size:11px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</td>
+        <td>${r.status === 'ok' ? '<span class="pill pill-g">✓ OK</span>' : '<span class="pill pill-r">Fehler</span>'}</td>
+      </tr>`).join('');
+  }
+
+  // update supplier filter
+  const sups = [...new Set(results.filter(r => r.supplier).map(r => r.supplier))].sort();
+  const sel = document.getElementById('fsup');
+  if (sel) {
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">Alle Lieferanten</option>' + sups.map(s => `<option${s===cur?' selected':''}>${esc(s)}</option>`).join('');
+  }
+}
+
+function sort(col) {
+  sortAsc = sortCol === col ? !sortAsc : true;
+  sortCol = col;
+  renderAll();
+}
+
+// ── CSV ───────────────────────────────────────────
+function downloadCSV() {
+  if (!results.length) { toast('Keine Daten zum Exportieren', 'bad'); return; }
+  const e = v => `"${String(v??'').replace(/"/g,'""')}"`;
+  const head = ['Datum','Lieferant','Betrag (EUR)','Positionen / Details','Dateiname','Status'];
+  const lines = results.map(r => [
+    r.date||'', e(r.supplier||''),
+    r.amount!=null ? Number(r.amount).toFixed(2) : '',
+    e(r.details||''), e(r.name), r.status
+  ].join(','));
+  const csv = '\uFEFF' + [head.join(','), ...lines].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download = `wirtshaus_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  toast('CSV wird heruntergeladen…','ok');
+}
+
+// ── NAV ───────────────────────────────────────────
+function nav(page, btn) {
+  document.getElementById('p-upload').classList.toggle('hidden', page !== 'upload');
+  document.getElementById('p-all').classList.toggle('hidden', page !== 'all');
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+  btn.classList.add('on');
+  if (page === 'all') renderAll();
+}
+
+// ── UTILS ─────────────────────────────────────────
+function esc(s) { return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function toast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast ' + type;
+  clearTimeout(t._t);
+  requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('show')));
+  t._t = setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
